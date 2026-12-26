@@ -1,0 +1,200 @@
+<div id="oh">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Karla:wght@400;700&display=swap');
+#oh{--w:#5a1730;--p:#fffdf8;--o:#c08a2e;height:820px;display:flex;flex-direction:column;position:relative;overflow:hidden;background:var(--p);color:#2a1a1f;font:15px/1.5 Karla,Arial,sans-serif;border:2px solid var(--w);outline:1px solid var(--o);outline-offset:-8px;padding:12px;text-align:left}
+#oh *{box-sizing:border-box}
+#oh h1,#oh h2,#oh h3{font-family:'Cormorant Garamond',Georgia,serif;margin:0;color:var(--w)}
+#oh header{text-align:center;padding:8px;border-bottom:3px double var(--o)}
+#oh h1{font-size:36px;line-height:1.1}
+.warn{background:var(--w);color:#fff;padding:8px 10px;margin-top:8px;font-size:13px}
+#oh nav{display:flex;gap:16px;overflow-x:auto;flex:none;padding:6px}
+#oh button,#oh select,#oh input,#oh textarea{font:inherit;color:#2a1a1f;background:#fff;border:1px solid #bba88a;border-radius:2px;padding:7px 10px;max-width:100%}
+#oh button{cursor:pointer;white-space:nowrap}
+#oh nav button{background:none;border:0;border-bottom:3px solid transparent}
+#oh nav button.on{border-color:var(--w);color:var(--w);font-weight:700}
+#oh .go{background:var(--w);color:#fff;border-color:var(--w)}
+#list{flex:1;overflow:auto;padding:8px}
+#list h2{text-align:center;font-size:32px}
+.it{border-bottom:1px dotted var(--o);padding:10px 0}
+.it summary{display:flex;align-items:baseline;gap:8px;cursor:pointer;list-style:none}
+.it summary h3{font-size:21px}
+.it summary i{flex:1;border-bottom:2px dotted #cbb58c}
+.it p{margin:4px 0 8px;color:#6d5a60}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tag{font-size:12px;color:#2f6b3f;font-weight:700;margin-bottom:6px}
+#cart{display:none;position:absolute;inset:0;background:var(--p);overflow:auto;padding:18px}
+#cart input:not([type=checkbox]),#cart textarea{width:100%;margin-bottom:8px}
+.line{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dotted var(--o);padding:8px 0}
+.ex{margin:0 0 8px}.ex summary{cursor:pointer;font-weight:700}.ex label{display:block}
+#oh button:disabled{opacity:.5;cursor:default}
+</style>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap');
+#oh{--w:#14555a;--o:#d9773d;--p:#eef1f0;display:grid;grid-template-columns:170px 1fr;grid-template-rows:auto 1fr auto;border:0;outline:0;padding:0}
+#oh header{grid-column:1/-1;background:#172426;color:#fff;border:0;padding:16px}
+#oh h1,#oh h2,#oh h3{font-family:Oswald,Arial,sans-serif;text-transform:uppercase;letter-spacing:.5px}
+#oh header h1{color:#fff}
+#oh .warn{background:#d9773d;color:#111}
+#oh nav{flex-direction:column;gap:4px;background:#14555a;overflow-y:auto;padding:8px;min-height:0}
+#oh nav button{color:#fff;text-align:left;white-space:normal;border:0;border-left:4px solid transparent}
+#oh nav button.on{color:#fff;border-color:#d9773d;background:#0e3f43}
+#list{min-height:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;align-content:start;padding:12px}
+#list h2{grid-column:1/-1;text-align:left}
+.it{background:#fff;border:0;border-top:4px solid #d9773d;border-radius:6px;padding:12px;align-self:start}
+.it summary{justify-content:space-between}
+.it summary i{display:none}
+#bar{grid-column:1/-1;padding:14px!important}
+@media(max-width:560px){#oh{display:flex}#oh nav{flex-direction:row;overflow-x:auto}#oh nav button{white-space:nowrap;flex:none}#list{display:block;flex:1}.it{margin-bottom:10px}}
+</style>
+<header><h1><div class="warn"><b>Allergen notice:</b> by default, treat every item as containing all allergens. Tell us what you need removed. We can't guarantee any meal is allergen-free.</div></header>
+<nav id="nav"></nav>
+<div id="list"></div>
+<button id="bar" class="go"></button>
+<div id="cart">
+ <button id="close">Back to menu</button>
+ <h2>Your order</h2>
+ <div id="lines"></div>
+ <p><b id="total"></b><br><small>Gluten-free and dairy-free requests depend on availability and may cost extra. Daily specials and any extra charges are confirmed by staff.</small></p>
+ <input id="nm" placeholder="Your name">
+ <input id="ph" placeholder="Phone number">
+ <input id="tm" placeholder="Pick-up time (kitchen 11am to 9pm)">
+ <textarea id="nt" placeholder="Allergies or dietary needs"></textarea>
+ <div class="row"><button class="go" id="mail">Email order</button><button id="copy">Copy order</button></div>
+ <label><input type="checkbox" id="ok"> I understand the allergen notice and will confirm my needs with staff.</label>
+ <p id="msg">Your order isn't placed until the hotel confirms it. Call 03 225 8166. Pay at the bar.</p>
+ <textarea id="out" rows="8" hidden></textarea>
+</div>
+<script>
+(function(){
+var EMAIL="YOUR-EMAIL@example.com"; // change to the hotel's order email
+// name|price|description|choices (; = new menu, =n adds $n)|tag
+var M={
+Starters:`Garlic Bread|10|Toasted with garlic butter|No extra,Bacon & cheese=5,Cherry tomato & feta=5
+Chunky Fries, Wedges or Kumara Fries|12|OH seasoning, aioli & sweet chilli|Chunky fries,Wedges,Kumara fries
+Loaded Fries / Wedges|23|Mozzarella and sour cream|Fries,Wedges;Lamb,Pork,Bacon;Sweet chilli,BBQ sauce
+Garlic Prawns|23|Malibu & sweet chilli sauce with salad||GF option
+Calamari|23|Crumbed squid, salad & maple chilli
+Seared Scallops|23|Homemade sauce with salad||GF option
+Prawn Cocktail|22|Garlic butter prawns, greens & seafood dressing||GF option
+Seafood Chowder|22|Prawns, mussels, calamari, blue cod, salmon & garlic ciabatta
+Chicken Skewers|23|Salad & sriracha aioli
+Chicken Wings|26|With salad|Spicy buffalo,Sticky BBQ,Honey chilli
+Crispy Chicken Bites|23|Sriracha aioli & sweet chilli
+Sliders|26|Buttermilk chicken, coleslaw, aioli & chunky fries
+Beef Nachos|26|Salsa, onion, capsicum, sour cream & sweet chilli|No extra,Avocado purée=5|GF option
+Crumbed Brie Cheese|23|Salad & plum sauce||Vegetarian option`,
+Burgers:`Farmers Burger|26|Wagyu patty, cheese, caramelised onion, aioli & BBQ
+Kiwi Burger|28|Wagyu, egg, bacon, cheese, onion, aioli & BBQ
+Double Trouble Burger|32|Double wagyu, bacon, aioli & BBQ
+WOW Burger|35|Double wagyu, egg, mushroom, cheese, onion, onion rings, BBQ & aioli
+Hawaiian Crush Burger|29|Bacon, pineapple, cheese, aioli & BBQ|Fried chicken,Wagyu beef
+Buttermilk Chicken Burger|29|Bacon, brie, cranberry & aioli
+Cajun Chicken Burger|29|Cheese, bacon, jalapeños, coleslaw & sriracha aioli
+Wet Chicken Burger|29|Fried chicken, cheese, aioli & coleslaw
+Pulled Pork / Lamb Burger|30|Cheese, onion, aioli & BBQ|Pork,Lamb
+Cod Burger|30|Battered blue cod, cheese, coleslaw & tartare
+Famous Chicken Sandwich|28|Crumbed chicken, bacon, lettuce & aioli, chips
+Pulled Lamb / Pork Sandwich|29|Cheese, onion & greens, chips|Lamb,Pork
+Onion Rings & Gravy (add-on)|6|`,
+Mains:`Classic Steak|38|250g sirloin, eggs & chunky fries|Rare,Medium rare,Medium,Medium well,Well done
+Ribeye Steak|43|250g|Mash & vegetables,Wedges & greens;Rare,Medium rare,Medium,Medium well,Well done
+Wagyu Ribeye Steak|55|250g|Mash & vegetables,Wedges & greens;Rare,Medium rare,Medium,Medium well,Well done|GF option
+Slow Cooked Pork Belly|42|Spiced kumara, apple sauce, gravy & coleslaw||GF option
+Baby Back Pork Ribs|38|Bourbon sauce, fries & coleslaw|Half rack,Full rack=11
+Lamb Shank|48|Mash, vegetables & red wine jus|One shank,Extra shank=25|GF option
+Lamb Rack|48|Mash, vegetables & red wine jus
+Grilled Salmon|45|Vegetables, spiced kumara & lemon cream|No extra,Extra salmon=15|GF option
+Blue Cod|36|Fries, greens & tartare|Small,Large=4;Battered,Crumbed
+CCF Parcel|35|Chicken, cream cheese & cranberry in filo, wedges & greens
+Stuffed Chicken|38|Mozzarella, spinach & sun-dried tomato, mash & vegetables
+Classic Chicken Schnitzel|35|Handcut wedges & greens
+Chicken Parmigiana|38|Napoli sauce, coleslaw & wedges|Bacon,Pepperoni;No pineapple,Pineapple=2`,
+Pizzas:["BBQ Chicken & Bacon|25","Apricot Chicken|26||GF option","Cajun Chicken|26.5","CCB (Chicken, Cranberry, Brie)|26||GF option","Chicken Cruiser|28","Chicken Bites|30|BBQ,Buffalo","Hawaiian|24","Crazy for Bacon|24||GF option","Pepperoni|24||GF option","Meat Feast|26.5","Pulled Lamb|28","Pulled Pork|28","Seafood|30","Cheesy Garlic|18||Vegetarian option","Veggie O Veggie|24||Vegetarian option","Margarita|22.5||Vegetarian option","Half and Half|33"].map(function(x){var a=x.split("|");return [a[0],a[1],a[0]=="Half and Half"?"Write your two pizzas in the notes box":"",a[2]||"",a[3]||""].join("|")}).join("\n"),
+"Pasta & Salads":`Alfredo Pasta|20|Onion, tomato, olives & parmesan|No extra,Salmon=15;No ciabatta,Garlic ciabatta=5|Vegetarian option
+Basil Pesto Pasta|30|Chicken, onion, capsicum & parmesan|No ciabatta,Garlic ciabatta=5
+Carbonara|30|Chicken, bacon, parmesan & egg yolk|No ciabatta,Garlic ciabatta=5
+Seafood Bolognese|32|Mussels, calamari, shrimp, scallops & prawns|No ciabatta,Garlic ciabatta=5
+Creamy Steak Pasta|33|Onion, mushrooms & parmesan|No ciabatta,Garlic ciabatta=5
+Cajun Chicken Pasta|30|Onion, roasted peppers & parmesan|No ciabatta,Garlic ciabatta=5
+Caesar Salad|31|Bacon, parmesan, croutons & poached egg|Grilled chicken,Crumbed chicken,Chicken bites
+Prawn & Halloumi Salad|31|Fresh greens & homemade dressing
+Chicken Schnitzel Salad|33|Feta & homemade dressing
+Lamb Chop Salad|35|Herbed lamb chops & greens||GF option
+Thai Beef Noodle Salad|33|Sirloin, nuts & crispy noodles||Dairy-free option
+Salmon Salad|35|Nori, nuts & sweet ginger glaze||GF option`,
+"Platters":`Seafood Platter|90|Fish, prawns, calamari, scallops, mussels, chowder & chips
+Meaty Platter|95|Pork ribs, lamb rack, sirloin, wings & fries
+Butcher's Block|130|Meat and seafood feast with sides and sauces`,
+Kids:`Kids Nuggets|12|Fries & tomato sauce
+Kids Pasta|18|Chicken, bacon & parmesan
+Hey Champ Burger|15|Chips included|Chicken,Beef,Cod
+Kids Ice Cream Sundae|7||Chocolate,Caramel,Strawberry
+Kids Cod Bites|12|Fries & tomato sauce
+Mini Schnitzel|20|Coleslaw, tomato & fries`,
+Desserts:`Tiramisu|12|Coffee sponge & mascarpone
+Loaded Donut|14|Caramel mascarpone & ice cream
+Battered Banana|15|Ice cream & cream|Chocolate,Biscoff,Caramel
+Chocolate Brownie|14|Fudge sauce, ice cream & cream
+Sticky Date Pudding|14|Butterscotch, ice cream & cream
+Cheesecake of the Day|14|With vanilla ice cream
+Ice Cream Sundae|14||Biscoff,Strawberry,Chocolate,Caramel`,
+"Sides & Sauces":["Mushroom Sauce|5","Gravy|5","Garlic Butter|4","Creamy Garlic Sauce|5","Peppercorn Sauce|5","Red Wine Jus|5","Creamy Garlic Prawns|9","Mash Potato|5","Coleslaw|5","Salad|5","Grilled Mushrooms|5","Onion Rings|5","1 Fried Egg|2.5","Fried Onions|5","Crumbed blue cod 1 peice|12","Battered blue cod 1 piece|12"," one Scoop of fries|5","Steamed Vegetables|5"].join("\n")};
+var rows=function(k){return M[k].split("\n").map(function(r){return r.split("|")})};
+var burgers=[];rows("Burgers").forEach(function(a){if(!/Burger/.test(a[0]))return;var n=a[0];
+ if(/^Hawaiian/.test(n))burgers.push(n+" - fried chicken",n+" - wagyu beef");else if(/^Pulled/.test(n))burgers.push("Pulled Pork Burger","Pulled Lamb Burger");else burgers.push(n)});
+var pz=[];rows("Pizzas").forEach(function(a){if(a[0]=="Half and Half")return;var n=a[0].replace(/ \(.*\)/,"");pz.push(n);if(/GF/.test(a[4]||""))pz.push(n+" - gluten-free=2")});
+M=Object.assign({"Weekly Special":[
+ "Monday: Burger + Chips|25|Choose any burger|"+burgers.join(",")+"||Monday",
+ "Tuesday: 2 Pizzas|40|Choose any two pizzas|"+pz.join(",")+";"+pz.join(",")+";No garlic bread,Add garlic bread=5||Tuesday",
+ "Wednesday: Full Rack Pork Ribs|35|Full rack with chips & slaw|||Wednesday",
+ "Thursday: Steak Night|33|Ribeye steak with chips & slaw|Rare,Medium rare,Medium,Medium well,Well done||Thursday"
+].join("\n")},M);
+var today=new Intl.DateTimeFormat("en-NZ",{weekday:"long",timeZone:"Pacific/Auckland"}).format(new Date());
+var cart=[],$=function(s){return document.querySelector("#oh "+s)},f=function(n){return "$"+n.toFixed(2)};
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e}
+function show(k){
+ var L=$("#list");L.innerHTML="";L.scrollTop=0;L.appendChild(el("h2","",k));
+ [].forEach.call($("#nav").children,function(b){b.className=b.textContent==k?"on":""});
+ M[k].split("\n").forEach(function(r){
+  var a=r.split("|"),d=el("details","it"),t=el("summary"),row=el("div","row"),add=el("button","go","Add to cart");
+  t.append(el("h3","",a[0]),el("i"),el("b","",f(+a[1])));d.append(t,el("p","",a[2]||""));
+  if(a[4])d.append(el("div","tag",a[4]));
+  var S=(a[3]||"").split(";").filter(Boolean).map(function(g){var s=el("select");s.setAttribute("aria-label",a[0]+" choice");g.split(",").forEach(function(o){var p=o.split("="),n=el("option","",p[0]+(p[1]?" +$"+p[1]:""));n.value=+p[1]||0;s.append(n)});row.append(s);return s});
+  var D=el("select");D.setAttribute("aria-label","Meal type");var G=/^(GF|Dairy)/.test(a[4]||"");["Normal meal",/^GF/.test(a[4])?"Gluten-free option":"Dairy-free option"].forEach(function(o){D.append(el("option","",o+(k=="Pizzas"&&o[0]=="G"?" +$2":"")))});
+  var X=[],all=rows("Sides & Sauces");
+  if(k=="Mains"||a[5]=="Thursday")[["Add sauces",all.slice(0,7)],["Add sides",all.slice(7)]].forEach(function(g,i){if(i&&a[5])return;
+   var box=el("details","ex");box.append(el("summary","","＋ "+g[0]));
+   g[1].forEach(function(e){var l=el("label"),c=el("input");c.type="checkbox";c.value=e[1];c.dataset.n=e[0];l.append(c," "+e[0]+" +"+f(+e[1]));box.append(l);X.push(c)});d.append(box)});
+  var R=el("input");R.placeholder="Remove or allergy (optional)";if(G)row.append(D);row.append(R);
+  add.onclick=function(){
+   var price=+a[1],ch=S.map(function(s){price+=+s.value;return s.options[s.selectedIndex].text});
+   if(k=="Pizzas"&&D.selectedIndex==1)price+=2;if(G)ch.push(D.value);X.forEach(function(c){if(c.checked){price+=+c.value;ch.push("+ "+c.dataset.n)}});if(R.value.trim())ch.push("Remove/allergy: "+R.value.trim());
+   var name=a[0]+(ch.length?" ("+ch.join(", ")+")":""),x=cart.find(function(c){return c.n==name});
+   x?x.q++:cart.push({n:name,p:price,q:1});draw();
+   add.textContent="Added";setTimeout(function(){add.textContent="Add to cart"},900)};
+  row.append(add);d.append(row);if(a[5]&&a[5]!=today){add.disabled=true;add.textContent=a[5]+"s only"}L.append(d)});
+}
+function sum(){return cart.reduce(function(s,c){return s+c.p*c.q},0)}
+function draw(){
+ $("#bar").textContent="View cart ("+cart.reduce(function(s,c){return s+c.q},0)+") "+f(sum());
+ var L=$("#lines");L.innerHTML=cart.length?"":"Your cart is empty. Add something from the menu.";
+ cart.forEach(function(c,i){var d=el("div","line"),r=el("div","row");
+  [["−",-1],["+",1]].forEach(function(b){var x=el("button","",b[0]);x.onclick=function(){c.q+=b[1];if(c.q<1)cart.splice(i,1);draw()};r.append(x)});
+  d.append(el("span","",c.q+" × "+c.n+" – "+f(c.p*c.q)),r);L.append(d)});
+ $("#total").textContent="Total: "+f(sum());$("#out").hidden=true;
+}
+function text(){
+ if(!$("#ok").checked){$("#msg").textContent="Please tick the allergen box first.";return null}
+ if(!cart.length||!$("#nm").value.trim()||!$("#ph").value.trim()){$("#msg").textContent="Add an item, your name and phone number first.";return null}
+ return "Takeaway order\n"+cart.map(function(c){return c.q+" x "+c.n+" = "+f(c.p*c.q)}).join("\n")+"\nTotal: "+f(sum())+"\nName: "+$("#nm").value+"\nPhone: "+$("#ph").value+"\nPick-up: "+$("#tm").value+"\nNotes: "+$("#nt").value;
+}
+function box(t){var o=$("#out");o.value=t;o.hidden=false;o.select()}
+$("#mail").onclick=function(){var t=text();if(!t)return;box(t);$("#msg").textContent="Send the email that opens, then call 03 225 8166 to confirm. If nothing opens, copy the text below.";window.open("mailto:"+EMAIL+"?subject=Takeaway%20order&body="+encodeURIComponent(t),"_top")};
+$("#copy").onclick=function(){var t=text();if(!t)return;box(t);try{document.execCommand("copy")}catch(e){}$("#msg").textContent="Copy the text below, send it to the hotel, then call 03 225 8166 to confirm."};
+$("#bar").onclick=function(){$("#cart").style.display="block"};
+$("#close").onclick=function(){$("#cart").style.display="none"};
+Object.keys(M).forEach(function(k){var b=el("button","",k);b.onclick=function(){show(k)};$("#nav").append(b)});
+show("Weekly Special");draw();
+})();
+</script>
+</div>

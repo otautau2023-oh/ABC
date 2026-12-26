@@ -1,0 +1,228 @@
+{
+  "entities": {
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Verified administrator marker enabling RBAC checks in security rules.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "StaffMember": {
+      "title": "StaffMember",
+      "description": "Otautau Hotel staff account record, login details, role, and permission flags.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 200 },
+        "role": { "type": "string", "enum": ["owner", "duty_manager", "bar_staff", "kitchen", "wait_staff"] },
+        "pinCodeHash": { "type": "string", "maxLength": 200 },
+        "active": { "type": "boolean" },
+        "canTakeOrders": { "type": "boolean" },
+        "canProcessPayments": { "type": "boolean" },
+        "canVoidItems": { "type": "boolean" },
+        "canSellVouchers": { "type": "boolean" },
+        "canConfigurePrinters": { "type": "boolean" },
+        "canEditTables": { "type": "boolean" },
+        "canViewReports": { "type": "boolean" },
+        "canManageStaff": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "email", "role", "active", "createdAt", "updatedAt"]
+    },
+    "PubTable": {
+      "title": "PubTable",
+      "description": "Physical table or bar area configuration with seat count.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "number": { "type": "number" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "zone": { "type": "string", "enum": ["Main Bar", "Dining Room", "Beer Garden", "Leaners", "Takeaway"] },
+        "seats": { "type": "number" },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "number", "name", "zone", "seats", "active", "updatedAt"]
+    },
+    "OrderTab": {
+      "title": "OrderTab",
+      "description": "Open, held, paid, or voided order tab linked to a table and seat assignments.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tabNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "orderType": { "type": "string", "enum": ["dine-in", "bar-tab", "takeaway"] },
+        "tableId": { "type": "string", "maxLength": 128 },
+        "tableName": { "type": "string", "maxLength": 80 },
+        "buzzerNumber": { "type": "string", "maxLength": 20 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerPhone": { "type": "string", "maxLength": 40 },
+        "pickupTime": { "type": "string", "maxLength": 60 },
+        "staffName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "preAuthRef": { "type": "string", "maxLength": 80 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["open", "held", "paid", "void"] },
+        "items": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "gstAmount": { "type": "number" },
+        "total": { "type": "number" },
+        "createdAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "tabNumber", "name", "orderType", "staffName", "status", "items", "total", "createdAt", "updatedAt"]
+    },
+    "PaymentRecord": {
+      "title": "PaymentRecord",
+      "description": "Settled payment transaction for sales reports, GST reconciliation, and EOD summary.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tabId": { "type": "string", "maxLength": 128 },
+        "invoiceNumber": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "tabNumber": { "type": "string", "maxLength": 40 },
+        "tableName": { "type": "string", "maxLength": 80 },
+        "seatFilter": { "type": "string", "maxLength": 40 },
+        "method": { "type": "string", "enum": ["eftpos", "cash", "voucher", "split"] },
+        "eftposAmount": { "type": "number" },
+        "cashAmount": { "type": "number" },
+        "voucherAmount": { "type": "number" },
+        "surcharge": { "type": "number" },
+        "cashOut": { "type": "number" },
+        "voucherCode": { "type": "string", "maxLength": 40 },
+        "eftposRef": { "type": "string", "maxLength": 80 },
+        "cardType": { "type": "string", "maxLength": 40 },
+        "gstInclusive": { "type": "number" },
+        "gstAmount": { "type": "number" },
+        "gstExclusive": { "type": "number" },
+        "staffName": { "type": "string", "maxLength": 120 },
+        "businessDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "createdAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "invoiceNumber", "method", "gstInclusive", "gstAmount", "gstExclusive", "staffName", "businessDate", "createdAt"]
+    },
+    "GiftVoucher": {
+      "title": "GiftVoucher",
+      "description": "NZ GST-exempt monetary gift voucher ledger. GST is NOT charged on sale; GST applies upon redemption.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "recipientName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "purchaserName": { "type": "string", "maxLength": 120 },
+        "originalAmount": { "type": "number" },
+        "remainingBalance": { "type": "number" },
+        "gstChargedAtSale": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["eftpos", "cash"] },
+        "issuedBy": { "type": "string", "maxLength": 120 },
+        "expiresAt": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "enum": ["active", "redeemed", "expired", "void"] },
+        "note": { "type": "string", "maxLength": 300 },
+        "businessDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "redemptions": { "type": "array" },
+        "createdAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "code", "recipientName", "originalAmount", "remainingBalance", "gstChargedAtSale", "paymentMethod", "status", "businessDate", "createdAt", "updatedAt"]
+    },
+    "PrinterConfig": {
+      "title": "PrinterConfig",
+      "description": "Thermal printer definition and category routing rules for bar, kitchen, pizza, and receipt stations.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "station": { "type": "string", "enum": ["bar", "kitchen", "pizza", "receipt"] },
+        "connection": { "type": "string", "enum": ["browser", "network", "usb-bridge"] },
+        "host": { "type": "string", "maxLength": 120 },
+        "port": { "type": "number" },
+        "paperWidth": { "type": "string", "enum": ["58mm", "80mm"] },
+        "autoPrint": { "type": "boolean" },
+        "copies": { "type": "number" },
+        "categories": { "type": "array" },
+        "enabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "station", "connection", "paperWidth", "autoPrint", "copies", "categories", "enabled", "updatedAt"]
+    },
+    "PrintJob": {
+      "title": "PrintJob",
+      "description": "Audit log of dispatched bar and kitchen dockets.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "printerId": { "type": "string", "maxLength": 128 },
+        "printerName": { "type": "string", "maxLength": 100 },
+        "station": { "type": "string", "enum": ["bar", "kitchen", "pizza", "receipt"] },
+        "orderRef": { "type": "string", "maxLength": 60 },
+        "tableName": { "type": "string", "maxLength": 80 },
+        "buzzerNumber": { "type": "string", "maxLength": 20 },
+        "staffName": { "type": "string", "maxLength": 120 },
+        "content": { "type": "string", "maxLength": 8000 },
+        "status": { "type": "string", "enum": ["queued", "sent", "printed", "failed"] },
+        "createdAtIso": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "printerName", "station", "orderRef", "content", "status", "createdAt"]
+    },
+    "PubSettings": {
+      "title": "PubSettings",
+      "description": "Configuration documents for kitchen docket layout, GST invoice design, and EFTPOS NZ terminal parameters.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "settingKey": { "type": "string", "enum": ["docket_template", "invoice_template", "eftpos_config", "till_float", "menu_catalog", "interface_photos"] },
+        "payload": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "settingKey", "payload", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Verified admin markers for privileged RBAC rules."
+    },
+    "/staff/{staffId}": {
+      "schema": { "$ref": "#/entities/StaffMember" },
+      "description": "Staff accounts, login emails, role designations, and granular POS permissions."
+    },
+    "/tables/{tableId}": {
+      "schema": { "$ref": "#/entities/PubTable" },
+      "description": "Pub dining tables, zones, and seat capacities."
+    },
+    "/tabs/{tabId}": {
+      "schema": { "$ref": "#/entities/OrderTab" },
+      "description": "Active, held, paid, and voided order tabs linked to tables and seats."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/PaymentRecord" },
+      "description": "Settled payment records for EFTPOS, cash, voucher, and NZ GST reporting."
+    },
+    "/vouchers/{voucherId}": {
+      "schema": { "$ref": "#/entities/GiftVoucher" },
+      "description": "NZ GST-exempt monetary gift vouchers and redemption logs."
+    },
+    "/printers/{printerId}": {
+      "schema": { "$ref": "#/entities/PrinterConfig" },
+      "description": "Thermal printer stations and automatic category routing."
+    },
+    "/printJobs/{jobId}": {
+      "schema": { "$ref": "#/entities/PrintJob" },
+      "description": "Thermal print queue and docket dispatch history."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/PubSettings" },
+      "description": "Docket designer, GST tax invoice designer, and EFTPOS NZ terminal settings."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Otautau Hotel POS & Ordering",
+  "description": "Local pub ordering, open tabs, table and seat tracking, thermal bar and kitchen printer routing, docket and NZ GST invoice designers, GST-exempt vouchers, EFTPOS NZ integration, and staff sales reporting for Otautau Hotel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

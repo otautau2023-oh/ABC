@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-pub-canvas: #F6F5F1;
+  --color-pub-surface: #FFFFFF;
+  --color-pub-subtle: #ECEAE3;
+  --color-pub-border: #D9D5C9;
+  --color-pub-green: #143A32;
+  --color-pub-green-hover: #0E2B25;
+  --color-pub-brass: #B87A2A;
+  --color-pub-brass-hover: #9C6520;
+  --color-pub-ink: #1A1E1D;
+  --color-pub-muted: #5B615E;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-pub-canvas);
+    color: var(--color-pub-ink);
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Direct thermal / invoice printing support */
+@media print {
+  @page {
+    margin: 4mm;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .print-sheet {
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+  }
+}
+
+.print-only {
+  display: none;
+}
+
+/* Smooth horizontal scrollbars on mobile category strips */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

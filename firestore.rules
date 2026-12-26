@@ -1,0 +1,358 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Shared Primitives ----------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwnerEmail() {
+      return isVerified() && request.auth.token.email == 'otautau2023@gmail.com';
+    }
+
+    function isAdmin() {
+      return isOwnerEmail() || (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isStaff() {
+      return isAdmin() || (isVerified() && exists(/databases/$(database)/documents/staff/$(request.auth.uid)));
+    }
+
+    function isOptString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // ---------- Entity Validation Blueprints ----------
+    function isValidAdminMarker(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() <= 200
+        && data.createdAt == request.time;
+    }
+
+    function isValidStaffMember(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'email', 'role', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'email', 'role', 'pinCodeHash', 'active',
+          'canTakeOrders', 'canProcessPayments', 'canVoidItems', 'canSellVouchers',
+          'canConfigurePrinters', 'canEditTables', 'canViewReports', 'canManageStaff',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.email is string && data.email.size() <= 200
+        && data.role in ['owner', 'duty_manager', 'bar_staff', 'kitchen', 'wait_staff']
+        && isOptString(data, 'pinCodeHash', 200)
+        && data.active is bool
+        && (!('canTakeOrders' in data) || data.canTakeOrders is bool)
+        && (!('canProcessPayments' in data) || data.canProcessPayments is bool)
+        && (!('canVoidItems' in data) || data.canVoidItems is bool)
+        && (!('canSellVouchers' in data) || data.canSellVouchers is bool)
+        && (!('canConfigurePrinters' in data) || data.canConfigurePrinters is bool)
+        && (!('canEditTables' in data) || data.canEditTables is bool)
+        && (!('canViewReports' in data) || data.canViewReports is bool)
+        && (!('canManageStaff' in data) || data.canManageStaff is bool)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPubTable(data) {
+      return data.keys().hasAll(['ownerId', 'number', 'name', 'zone', 'seats', 'active', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'number', 'name', 'zone', 'seats', 'active', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.number is number && data.number >= 0 && data.number <= 999
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.zone in ['Main Bar', 'Dining Room', 'Beer Garden', 'Leaners', 'Takeaway']
+        && data.seats is number && data.seats >= 1 && data.seats <= 40
+        && data.active is bool
+        && data.updatedAt == request.time;
+    }
+
+    function isValidOrderTab(data) {
+      return data.keys().hasAll(['ownerId', 'tabNumber', 'name', 'orderType', 'staffName', 'status', 'items', 'total', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'tabNumber', 'name', 'orderType', 'tableId', 'tableName',
+          'buzzerNumber', 'customerName', 'customerPhone', 'pickupTime',
+          'staffName', 'preAuthRef', 'notes', 'status', 'items',
+          'subtotal', 'gstAmount', 'total', 'createdAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.tabNumber is string && data.tabNumber.size() >= 1 && data.tabNumber.size() <= 40
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.orderType in ['dine-in', 'bar-tab', 'takeaway']
+        && isOptString(data, 'tableId', 128)
+        && isOptString(data, 'tableName', 80)
+        && isOptString(data, 'buzzerNumber', 20)
+        && isOptString(data, 'customerName', 120)
+        && isOptString(data, 'customerPhone', 40)
+        && isOptString(data, 'pickupTime', 60)
+        && data.staffName is string && data.staffName.size() >= 1 && data.staffName.size() <= 120
+        && isOptString(data, 'preAuthRef', 80)
+        && isOptString(data, 'notes', 500)
+        && data.status in ['open', 'held', 'paid', 'void']
+        && data.items is list && data.items.size() <= 100
+        && (!('subtotal' in data) || (data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 50000))
+        && (!('gstAmount' in data) || (data.gstAmount is number && data.gstAmount >= 0 && data.gstAmount <= 10000))
+        && data.total is number && data.total >= 0 && data.total <= 50000
+        && isOptString(data, 'createdAtIso', 40)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPaymentRecord(data) {
+      return data.keys().hasAll(['ownerId', 'invoiceNumber', 'method', 'gstInclusive', 'gstAmount', 'gstExclusive', 'staffName', 'businessDate', 'createdAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'tabId', 'invoiceNumber', 'tabNumber', 'tableName', 'seatFilter',
+          'method', 'eftposAmount', 'cashAmount', 'voucherAmount', 'surcharge', 'cashOut',
+          'voucherCode', 'eftposRef', 'cardType', 'gstInclusive', 'gstAmount', 'gstExclusive',
+          'staffName', 'businessDate', 'createdAtIso', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && isOptString(data, 'tabId', 128)
+        && data.invoiceNumber is string && data.invoiceNumber.size() >= 1 && data.invoiceNumber.size() <= 60
+        && isOptString(data, 'tabNumber', 40)
+        && isOptString(data, 'tableName', 80)
+        && isOptString(data, 'seatFilter', 40)
+        && data.method in ['eftpos', 'cash', 'voucher', 'split']
+        && (!('eftposAmount' in data) || (data.eftposAmount is number && data.eftposAmount >= 0 && data.eftposAmount <= 50000))
+        && (!('cashAmount' in data) || (data.cashAmount is number && data.cashAmount >= 0 && data.cashAmount <= 50000))
+        && (!('voucherAmount' in data) || (data.voucherAmount is number && data.voucherAmount >= 0 && data.voucherAmount <= 50000))
+        && (!('surcharge' in data) || (data.surcharge is number && data.surcharge >= 0 && data.surcharge <= 5000))
+        && (!('cashOut' in data) || (data.cashOut is number && data.cashOut >= 0 && data.cashOut <= 5000))
+        && isOptString(data, 'voucherCode', 40)
+        && isOptString(data, 'eftposRef', 80)
+        && isOptString(data, 'cardType', 40)
+        && data.gstInclusive is number && data.gstInclusive >= 0 && data.gstInclusive <= 50000
+        && data.gstAmount is number && data.gstAmount >= 0 && data.gstAmount <= 10000
+        && data.gstExclusive is number && data.gstExclusive >= 0 && data.gstExclusive <= 50000
+        && data.staffName is string && data.staffName.size() >= 1 && data.staffName.size() <= 120
+        && data.businessDate is string && data.businessDate.matches('^\\d{4}-\\d{2}-\\d{2}$') && data.businessDate.size() == 10
+        && isOptString(data, 'createdAtIso', 40)
+        && data.createdAt == request.time;
+    }
+
+    function isValidGiftVoucher(data) {
+      return data.keys().hasAll(['ownerId', 'code', 'recipientName', 'originalAmount', 'remainingBalance', 'gstChargedAtSale', 'paymentMethod', 'status', 'businessDate', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'code', 'recipientName', 'purchaserName', 'originalAmount', 'remainingBalance',
+          'gstChargedAtSale', 'paymentMethod', 'issuedBy', 'expiresAt', 'status', 'note',
+          'businessDate', 'redemptions', 'createdAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.code is string && data.code.size() >= 4 && data.code.size() <= 40
+        && data.recipientName is string && data.recipientName.size() >= 1 && data.recipientName.size() <= 120
+        && isOptString(data, 'purchaserName', 120)
+        && data.originalAmount is number && data.originalAmount > 0 && data.originalAmount <= 5000
+        && data.remainingBalance is number && data.remainingBalance >= 0 && data.remainingBalance <= data.originalAmount
+        // NZ GST Act 1985: monetary face-value vouchers carry $0 GST at sale
+        && data.gstChargedAtSale == 0
+        && data.paymentMethod in ['eftpos', 'cash']
+        && isOptString(data, 'issuedBy', 120)
+        && isOptString(data, 'expiresAt', 20)
+        && data.status in ['active', 'redeemed', 'expired', 'void']
+        && isOptString(data, 'note', 300)
+        && data.businessDate is string && data.businessDate.matches('^\\d{4}-\\d{2}-\\d{2}$') && data.businessDate.size() == 10
+        && (!('redemptions' in data) || (data.redemptions is list && data.redemptions.size() <= 50))
+        && isOptString(data, 'createdAtIso', 40)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPrinterConfig(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'station', 'connection', 'paperWidth', 'autoPrint', 'copies', 'categories', 'enabled', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'station', 'connection', 'host', 'port',
+          'paperWidth', 'autoPrint', 'copies', 'categories', 'enabled', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.station in ['bar', 'kitchen', 'pizza', 'receipt']
+        && data.connection in ['browser', 'network', 'usb-bridge']
+        && isOptString(data, 'host', 120)
+        && (!('port' in data) || (data.port is number && data.port >= 1 && data.port <= 65535))
+        && data.paperWidth in ['58mm', '80mm']
+        && data.autoPrint is bool
+        && data.copies is number && data.copies >= 1 && data.copies <= 5
+        && data.categories is list && data.categories.size() <= 20
+        && (data.categories.size() == 0 || data.categories[0] is string)
+        && data.enabled is bool
+        && data.updatedAt == request.time;
+    }
+
+    function isValidPrintJob(data) {
+      return data.keys().hasAll(['ownerId', 'printerName', 'station', 'orderRef', 'content', 'status', 'createdAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'printerId', 'printerName', 'station', 'orderRef',
+          'tableName', 'buzzerNumber', 'staffName', 'content', 'status',
+          'createdAtIso', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && isOptString(data, 'printerId', 128)
+        && data.printerName is string && data.printerName.size() >= 1 && data.printerName.size() <= 100
+        && data.station in ['bar', 'kitchen', 'pizza', 'receipt']
+        && data.orderRef is string && data.orderRef.size() >= 1 && data.orderRef.size() <= 60
+        && isOptString(data, 'tableName', 80)
+        && isOptString(data, 'buzzerNumber', 20)
+        && isOptString(data, 'staffName', 120)
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 8000
+        && data.status in ['queued', 'sent', 'printed', 'failed']
+        && isOptString(data, 'createdAtIso', 40)
+        && data.createdAt == request.time;
+    }
+
+    function isValidPubSettings(data) {
+      return data.keys().hasAll(['ownerId', 'settingKey', 'payload', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'settingKey', 'payload', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.settingKey in ['docket_template', 'invoice_template', 'eftpos_config', 'till_float', 'menu_catalog', 'interface_photos']
+        && data.payload is map
+        && data.updatedAt == request.time;
+    }
+
+    // ---------- Collections ----------
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isVerified() && (isAdmin() || request.auth.uid == adminId);
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId) && isOwnerEmail() && isValidAdminMarker(incoming());
+      allow update: if false;
+      allow delete: if isValidId(adminId) && isOwnerEmail();
+    }
+
+    match /staff/{staffId} {
+      allow get: if isValidId(staffId) && isVerified() && (isAdmin() || request.auth.uid == staffId);
+      allow list: if isAdmin();
+      allow create: if isValidId(staffId) && isAdmin() && isValidStaffMember(incoming())
+        && incoming().ownerId == request.auth.uid && incoming().createdAt == request.time;
+      allow update: if isValidId(staffId) && isValidStaffMember(incoming()) && isAdmin()
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'email', 'role', 'pinCodeHash', 'active',
+          'canTakeOrders', 'canProcessPayments', 'canVoidItems', 'canSellVouchers',
+          'canConfigurePrinters', 'canEditTables', 'canViewReports', 'canManageStaff',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(staffId) && isAdmin();
+    }
+
+    match /tables/{tableId} {
+      allow get: if isValidId(tableId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isValidId(tableId) && isAdmin() && isValidPubTable(incoming())
+        && incoming().ownerId == request.auth.uid;
+      allow update: if isValidId(tableId) && isValidPubTable(incoming()) && isAdmin()
+        && incoming().ownerId == existing().ownerId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['number', 'name', 'zone', 'seats', 'active', 'updatedAt']);
+      allow delete: if isValidId(tableId) && isAdmin();
+    }
+
+    match /tabs/{tabId} {
+      allow get: if isValidId(tabId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isValidId(tabId) && isStaff() && isValidOrderTab(incoming())
+        && incoming().ownerId == request.auth.uid && incoming().createdAt == request.time;
+      allow update: if isValidId(tabId) && isValidOrderTab(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() ||
+          (isStaff() && existing().status in ['open', 'held']
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'tableId', 'tableName', 'buzzerNumber', 'customerName',
+              'customerPhone', 'pickupTime', 'preAuthRef', 'notes', 'status',
+              'items', 'subtotal', 'gstAmount', 'total', 'updatedAt'
+            ]))
+        );
+      allow delete: if isValidId(tabId) && isAdmin();
+    }
+
+    match /payments/{paymentId} {
+      allow get: if isValidId(paymentId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isValidId(paymentId) && isStaff() && isValidPaymentRecord(incoming())
+        && incoming().ownerId == request.auth.uid;
+      allow update: if isValidId(paymentId) && isValidPaymentRecord(incoming()) && isAdmin()
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['cardType', 'eftposRef', 'seatFilter', 'tableName']);
+      allow delete: if isValidId(paymentId) && isAdmin();
+    }
+
+    match /vouchers/{voucherId} {
+      allow get: if isValidId(voucherId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isValidId(voucherId) && isStaff() && isValidGiftVoucher(incoming())
+        && incoming().ownerId == request.auth.uid && incoming().createdAt == request.time;
+      allow update: if isValidId(voucherId) && isValidGiftVoucher(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().originalAmount == existing().originalAmount
+        && incoming().gstChargedAtSale == 0
+        && (
+          isAdmin() ||
+          (isStaff() && existing().status == 'active'
+            && incoming().remainingBalance <= existing().remainingBalance
+            && incoming().diff(existing()).affectedKeys().hasOnly(['remainingBalance', 'status', 'redemptions', 'updatedAt']))
+        );
+      allow delete: if isValidId(voucherId) && isAdmin();
+    }
+
+    match /printers/{printerId} {
+      allow get: if isValidId(printerId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isValidId(printerId) && isAdmin() && isValidPrinterConfig(incoming())
+        && incoming().ownerId == request.auth.uid;
+      allow update: if isValidId(printerId) && isValidPrinterConfig(incoming()) && isAdmin()
+        && incoming().ownerId == existing().ownerId
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'station', 'connection', 'host', 'port',
+          'paperWidth', 'autoPrint', 'copies', 'categories', 'enabled', 'updatedAt'
+        ]);
+      allow delete: if isValidId(printerId) && isAdmin();
+    }
+
+    match /printJobs/{jobId} {
+      allow get: if isValidId(jobId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isValidId(jobId) && isStaff() && isValidPrintJob(incoming())
+        && incoming().ownerId == request.auth.uid;
+      allow update: if isValidId(jobId) && isValidPrintJob(incoming())
+        && (isAdmin() || isStaff())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isValidId(jobId) && isAdmin();
+    }
+
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && isStaff();
+      allow list: if isStaff();
+      allow create: if isValidId(settingId) && isAdmin() && isValidPubSettings(incoming())
+        && incoming().ownerId == request.auth.uid;
+      allow update: if isValidId(settingId) && isValidPubSettings(incoming()) && isAdmin()
+        && incoming().ownerId == existing().ownerId
+        && incoming().settingKey == existing().settingKey
+        && incoming().diff(existing()).affectedKeys().hasOnly(['payload', 'updatedAt']);
+      allow delete: if isValidId(settingId) && isAdmin();
+    }
+  }
+}
